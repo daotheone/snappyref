@@ -233,6 +233,9 @@ pub struct SnappyRefApp {
     /// board. See [`overlay`].
     overlay_active: bool,
     overlay_host: Box<dyn crate::platform::overlay::OverlayHost>,
+    /// Where the canvas sat on screen as overlay toggled, while the window
+    /// frame is still changing. See [`overlay`].
+    overlay_canvas_anchor: Option<overlay::CanvasAnchor>,
 }
 
 impl SnappyRefApp {
@@ -342,6 +345,7 @@ impl SnappyRefApp {
             control: Default::default(),
             overlay_active: false,
             overlay_host: Box::new(crate::platform::overlay::Unsupported),
+            overlay_canvas_anchor: None,
         }
     }
 
@@ -1031,7 +1035,9 @@ impl SnappyRefApp {
     }
 
     fn update_window_state(&mut self, ctx: &egui::Context) {
-        if !self.persist_window_state {
+        // Overlay's frameless window is not the size the user chose.
+        if !self.persist_window_state || self.overlay_active || self.overlay_canvas_anchor.is_some()
+        {
             return;
         }
         let viewport = ctx.input(|input| input.viewport().clone());
@@ -1210,6 +1216,7 @@ impl eframe::App for SnappyRefApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let screen_rect = ui.ctx().viewport_rect();
+        self.hold_canvas_through_overlay_frame_change(ui.ctx());
         self.update_window_state(ui.ctx());
         ui.set_clip_rect(screen_rect);
         ui.expand_to_include_rect(screen_rect);

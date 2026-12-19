@@ -28,9 +28,18 @@ can only be set when the window is created, so it cannot live in SnappyRef's
 own code. `tests/overlay_window.rs` checks the created window's style. Keep
 this patch on every egui bump.
 
+The fourth is in the `ViewportCommand::Decorations` branch of
+`process_viewport_command` in `src/lib.rs`. Upstream requests the
+undecorated-window drop shadow whenever decorations go off outside full
+screen. On Windows 11 that shadow comes with a rounded gray border. SnappyRef
+drops decorations only for overlay, where the border would outline the
+see-through window, so the patch never requests the shadow. Keep it while
+overlay hides the title bar.
+
 ## Refreshing on an egui bump
 
 Follow the shared [vendored-crate refresh procedure](../eframe/README.md#refreshing-the-vendored-crates).
 It covers the local patches, including reapplying the screenshot patch until
-an upstream release contains #8571. Reapply the no-redirection-surface patch
-and run `cargo test --locked --test overlay_window` on Windows.
+an upstream release contains #8571. Reapply the no-redirection-surface and
+no-shadow patches and run `cargo test --locked --test overlay_window` on
+Windows.

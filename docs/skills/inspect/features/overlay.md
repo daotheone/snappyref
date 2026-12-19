@@ -12,9 +12,11 @@ opacity is a saved setting. macOS has no overlay and shows no overlay controls.
 - `overlay-toggle` uses Ctrl+Shift+O, a global hotkey SnappyRef holds while it
   runs, so it works with any app focused. It turns overlay on and off. On,
   the canvas paints only loaded images: no background, annotations, group
-  frames, selection or loading placeholders. The sidebar, search palette,
-  status line and dialogs are hidden but keep their state. Off, the window
-  returns to the user's Always on top setting.
+  frames, selection or loading placeholders. The title bar hides, and the
+  images keep their screen position while it hides and returns. The sidebar,
+  search palette, status line and dialogs are hidden but keep their state.
+  Off, the title bar returns and the window returns to the user's Always on
+  top setting.
 - `overlay-opacity` uses Ctrl+Shift+Up and Ctrl+Shift+Down while overlay is
   on. Each press steps 10%, between 10% and 100%, and saves the level. These
   two hotkeys are held only during overlay. The Settings "Opacity" field sets

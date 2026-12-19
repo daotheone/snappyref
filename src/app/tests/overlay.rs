@@ -49,6 +49,7 @@ fn toggle_hotkey_enters_overlay_and_restores_the_board_it_left() {
         vec![
             ViewportCommand::MousePassthrough(true),
             ViewportCommand::WindowLevel(WindowLevel::AlwaysOnTop),
+            ViewportCommand::Decorations(false),
         ]
     );
     assert!(app.overlay_active);
@@ -67,6 +68,7 @@ fn toggle_hotkey_enters_overlay_and_restores_the_board_it_left() {
         vec![
             ViewportCommand::MousePassthrough(false),
             ViewportCommand::WindowLevel(WindowLevel::Normal),
+            ViewportCommand::Decorations(true),
         ]
     );
     assert!(!app.overlay_active);
@@ -91,9 +93,95 @@ fn leaving_overlay_keeps_the_window_on_top_when_the_user_chose_it() {
         vec![
             ViewportCommand::MousePassthrough(false),
             ViewportCommand::WindowLevel(WindowLevel::AlwaysOnTop),
+            ViewportCommand::Decorations(true),
         ]
     );
     assert!(app.settings.always_on_top);
+}
+
+/// One frame on a window whose content area sits at `inner` on the desktop,
+/// with `hotkey` pressed in another app first if given.
+fn frame_at(
+    app: &mut SnappyRefApp,
+    ctx: &egui::Context,
+    host: &FakeOverlayHost,
+    inner: egui::Rect,
+    time: f64,
+    hotkey: Option<OverlayHotkey>,
+) {
+    if let Some(hotkey) = hotkey {
+        host.press(hotkey);
+    }
+    let mut input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, inner.size())),
+        time: Some(time),
+        ..Default::default()
+    };
+    input
+        .viewports
+        .entry(egui::ViewportId::ROOT)
+        .or_default()
+        .inner_rect = Some(inner);
+    crate::ui::test_frame::run_ui(ctx, input, |ui| {
+        // logic, then the start of ui, as eframe runs them.
+        app.drive_overlay(ui.ctx());
+        app.hold_canvas_through_overlay_frame_change(ui.ctx());
+        app.update_window_state(ui.ctx());
+    });
+}
+
+fn pan(app: &SnappyRefApp) -> (f32, f32) {
+    let view = app.canvas.viewport_state();
+    (view.camera_pan_x, view.camera_pan_y)
+}
+
+#[test]
+fn images_stay_put_on_screen_while_the_title_bar_hides_and_returns() {
+    let ctx = settled_ctx();
+    let mut app = test_app(None);
+    let host = FakeOverlayHost::install(&mut app);
+    app.persist_window_state = true;
+    // A maximised 1920x1080 window: a 23-point title bar above the board.
+    let board = egui::Rect::from_min_size(egui::pos2(0.0, 23.0), egui::vec2(1920.0, 1057.0));
+    let frameless = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1920.0, 1080.0));
+
+    frame_at(
+        &mut app,
+        &ctx,
+        &host,
+        board,
+        0.0,
+        Some(OverlayHotkey::Toggle),
+    );
+    assert!(app.overlay_active);
+    assert_eq!(pan(&app), (0.0, 0.0));
+    // The content area grows and moves up 23; its centre moves up 11.5.
+    frame_at(&mut app, &ctx, &host, frameless, 0.1, None);
+    assert_eq!(pan(&app), (0.0, 11.5));
+    frame_at(&mut app, &ctx, &host, frameless, 0.2, None);
+    assert_eq!(pan(&app), (0.0, 11.5));
+    // The frameless size is never saved as the user's window size.
+    assert_eq!(app.window_state.inner_height, None);
+
+    frame_at(
+        &mut app,
+        &ctx,
+        &host,
+        frameless,
+        1.0,
+        Some(OverlayHotkey::Toggle),
+    );
+    assert!(!app.overlay_active);
+    frame_at(&mut app, &ctx, &host, board, 1.1, None);
+    assert_eq!(pan(&app), (0.0, 0.0));
+
+    // Once the frame has settled, the window size is saved again, and a move
+    // is the user's own: the images move with the window.
+    frame_at(&mut app, &ctx, &host, board, 2.0, None);
+    assert_eq!(app.window_state.inner_height, Some(1057.0));
+    let moved = board.translate(egui::vec2(100.0, 100.0));
+    frame_at(&mut app, &ctx, &host, moved, 2.1, None);
+    assert_eq!(pan(&app), (0.0, 0.0));
 }
 
 #[test]

@@ -3,8 +3,13 @@
 //!
 //! Overlay is a session mode, never a saved setting, so a launch never opens
 //! as a window that ignores the mouse. Only its opacity persists. While it is
-//! on the window shows nothing but images: the sidebar, search, menus and
-//! status line keep their state and return as they were when it ends.
+//! on the window shows nothing but images: the title bar hides too, and the
+//! sidebar, search, menus and status line keep their state and return as they
+//! were when it ends.
+//!
+//! Hiding the title bar moves and resizes the window's content area, which
+//! would shift every image on screen. The canvas is held still instead, so a
+//! reference stays exactly over what it was traced against.
 
 use eframe::egui;
 
@@ -12,6 +17,24 @@ use super::SnappyRefApp;
 use crate::canvas::{CanvasInputPolicy, CanvasPresentation};
 use crate::data::WorkspaceSettings;
 use crate::platform::overlay::{OverlayHotkey, window_commands};
+
+/// How long after a toggle the window frame may still be changing. Moves
+/// after that are the user's, and the images move with the window as usual.
+const FRAME_CHANGE_SECONDS: f64 = 0.5;
+
+/// The canvas centre in desktop coordinates as overlay toggled.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct CanvasAnchor {
+    screen_center: egui::Pos2,
+    until: f64,
+}
+
+/// The canvas centre in desktop coordinates, or None before the window
+/// reports where it is.
+fn canvas_screen_center(ctx: &egui::Context) -> Option<egui::Pos2> {
+    let inner = ctx.input(|input| input.viewport().inner_rect)?;
+    Some(inner.min + ctx.viewport_rect().center().to_vec2())
+}
 
 impl SnappyRefApp {
     pub(super) fn canvas_presentation(&self) -> CanvasPresentation {
@@ -73,8 +96,30 @@ impl SnappyRefApp {
         for command in window_commands(self.overlay_active, self.settings.always_on_top) {
             ctx.send_viewport_cmd(command);
         }
+        self.overlay_canvas_anchor = canvas_screen_center(ctx).map(|screen_center| CanvasAnchor {
+            screen_center,
+            until: ctx.input(|input| input.time) + FRAME_CHANGE_SECONDS,
+        });
         self.sync_canvas_settings();
         ctx.request_repaint();
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(FRAME_CHANGE_SECONDS));
+    }
+
+    /// Cancels any move of the canvas centre on screen while the title bar
+    /// hides or returns, so the images stay where they were.
+    pub(super) fn hold_canvas_through_overlay_frame_change(&mut self, ctx: &egui::Context) {
+        let Some(anchor) = self.overlay_canvas_anchor else {
+            return;
+        };
+        let Some(screen_center) = canvas_screen_center(ctx) else {
+            return;
+        };
+        self.canvas.pan_by(anchor.screen_center - screen_center);
+        self.overlay_canvas_anchor =
+            (ctx.input(|input| input.time) < anchor.until).then_some(CanvasAnchor {
+                screen_center,
+                until: anchor.until,
+            });
     }
 
     /// Steps the saved overlay opacity by one step up (`1`) or down (`-1`).

@@ -21,7 +21,9 @@ pub(crate) fn paint_images(
     render_state: Option<&eframe::egui_wgpu::RenderState>,
     allow_lod_promotion: bool,
     debug_labels: bool,
+    overlay_opacity: Option<f32>,
 ) -> ImagePassMetrics {
+    let opacity = overlay_opacity.unwrap_or(1.0);
     let build_started_at = Instant::now();
     let cull_rect = rect.expand(IMAGE_CULL_MARGIN_SCREEN);
     let mut metrics = ImagePassMetrics::default();
@@ -116,7 +118,7 @@ pub(crate) fn paint_images(
                 continue;
             };
             let instance_index = native_instances.len() as u32;
-            native_instances.push(image_pass_instance(rect, *image_rect));
+            native_instances.push(image_pass_instance(rect, *image_rect, opacity));
             match &current_batch {
                 Some((texture_id, _, _)) if *texture_id == texture.texture_id() => {}
                 Some((_, previous_texture, start)) => {
@@ -156,15 +158,15 @@ pub(crate) fn paint_images(
         let Some(image) = state.rendered_placement_by_id(placement_id) else {
             continue;
         };
-        paint_svg_image(ui, &image, image_rect);
+        paint_svg_image(ui, &image, image_rect, opacity);
     }
     for placement_id in fallback_images {
         let Some(image) = state.rendered_placement_by_id(placement_id) else {
             continue;
         };
         if image.placement.is_loaded() {
-            paint_image_mesh(painter, state, rect, &image);
-        } else {
+            paint_image_mesh(painter, state, rect, &image, opacity);
+        } else if overlay_opacity.is_none() {
             let image_rect = placement_screen_rect(state, rect, image.placement);
             paint_unloaded_placement(painter, image.placement, image_rect);
         }
@@ -186,7 +188,7 @@ pub(crate) fn paint_images(
 
     for image in &state.document.placements {
         let image_rect = placement_screen_rect(state, rect, image);
-        if !image_rect.intersects(cull_rect) {
+        if overlay_opacity.is_some() || !image_rect.intersects(cull_rect) {
             continue;
         }
         paint_image_overlay(painter, image, image_rect, debug_labels);
@@ -207,6 +209,7 @@ pub(crate) fn paint_canvas_items(
     render_state: Option<&eframe::egui_wgpu::RenderState>,
     allow_lod_promotion: bool,
     debug_labels: bool,
+    overlay_opacity: Option<f32>,
 ) -> ImagePassMetrics {
     if canvas_stack_matches_existing_layering(state) {
         let image_pass = paint_images(
@@ -217,12 +220,23 @@ pub(crate) fn paint_canvas_items(
             render_state,
             allow_lod_promotion,
             debug_labels,
+            overlay_opacity,
         );
-        paint_annotations(painter, ui, rect, state);
+        if overlay_opacity.is_none() {
+            paint_annotations(painter, ui, rect, state);
+        }
         return image_pass;
     }
 
-    paint_canvas_items_interleaved(painter, ui, rect, state, allow_lod_promotion, debug_labels)
+    paint_canvas_items_interleaved(
+        painter,
+        ui,
+        rect,
+        state,
+        allow_lod_promotion,
+        debug_labels,
+        overlay_opacity,
+    )
 }
 
 #[cfg(test)]
@@ -267,7 +281,9 @@ fn paint_canvas_items_interleaved(
     state: &mut CanvasState,
     allow_lod_promotion: bool,
     debug_labels: bool,
+    overlay_opacity: Option<f32>,
 ) -> ImagePassMetrics {
+    let opacity = overlay_opacity.unwrap_or(1.0);
     let build_started_at = Instant::now();
     let image_cull_rect = rect.expand(IMAGE_CULL_MARGIN_SCREEN);
     let annotation_cull_rect = rect.expand(ANNOTATION_CULL_MARGIN_SCREEN);
@@ -334,8 +350,10 @@ fn paint_canvas_items_interleaved(
                 if !image.placement.is_loaded()
                     || matches!(image.texture, CanvasTexture::Unloaded { .. })
                 {
-                    paint_unloaded_placement(painter, image.placement, image_rect);
-                    paint_image_overlay(painter, image.placement, image_rect, debug_labels);
+                    if overlay_opacity.is_none() {
+                        paint_unloaded_placement(painter, image.placement, image_rect);
+                        paint_image_overlay(painter, image.placement, image_rect, debug_labels);
+                    }
                     continue;
                 }
                 metrics.painted_images += 1;
@@ -350,12 +368,15 @@ fn paint_canvas_items_interleaved(
                     }
                 }
                 if matches!(image.texture, CanvasTexture::Svg { .. }) {
-                    paint_svg_image(ui, &image, image_rect);
+                    paint_svg_image(ui, &image, image_rect, opacity);
                 } else {
-                    paint_image_mesh(painter, state, rect, &image);
+                    paint_image_mesh(painter, state, rect, &image, opacity);
                 }
-                paint_image_overlay(painter, image.placement, image_rect, debug_labels);
+                if overlay_opacity.is_none() {
+                    paint_image_overlay(painter, image.placement, image_rect, debug_labels);
+                }
             }
+            CanvasStackItem::Annotation(_) if overlay_opacity.is_some() => {}
             CanvasStackItem::Annotation(annotation_id) => {
                 let Some(annotation) = state.annotation_by_id(annotation_id).cloned() else {
                     continue;
@@ -461,14 +482,25 @@ fn min_repaint_delay(current: Option<Duration>, candidate: Option<Duration>) -> 
     }
 }
 
-fn paint_svg_image(ui: &egui::Ui, image: &RenderedPlacement, image_rect: egui::Rect) {
+fn paint_svg_image(ui: &egui::Ui, image: &RenderedPlacement, image_rect: egui::Rect, opacity: f32) {
     let CanvasTexture::Svg { uri, bytes, .. } = &image.texture else {
         return;
     };
-    egui::Image::from_bytes(uri.clone(), bytes.clone()).paint_at(ui, image_rect);
+    egui::Image::from_bytes(uri.clone(), bytes.clone())
+        .tint(image_tint(opacity))
+        .paint_at(ui, image_rect);
 }
 
-fn image_pass_instance(rect: egui::Rect, image_rect: egui::Rect) -> ImagePassInstance {
+/// Multiplies an image's pixels by `opacity`. Board presentation passes 1.
+fn image_tint(opacity: f32) -> egui::Color32 {
+    egui::Color32::WHITE.gamma_multiply(opacity)
+}
+
+fn image_pass_instance(
+    rect: egui::Rect,
+    image_rect: egui::Rect,
+    opacity: f32,
+) -> ImagePassInstance {
     let local_min = image_rect.min - rect.min;
     let local_max = image_rect.max - rect.min;
     let width = rect.width().max(1.0);
@@ -486,6 +518,7 @@ fn image_pass_instance(rect: egui::Rect, image_rect: egui::Rect) -> ImagePassIns
         max_ndc,
         min_uv: [0.0, 1.0],
         max_uv: [1.0, 0.0],
+        opacity,
     }
 }
 
@@ -538,30 +571,32 @@ fn paint_image_mesh(
     state: &CanvasState,
     rect: egui::Rect,
     image: &RenderedPlacement,
+    opacity: f32,
 ) {
     let corners =
         screen_corners_for_placement(image.placement, state.pan, state.zoom, rect.center());
+    let tint = image_tint(opacity);
     let mut mesh = egui::Mesh::with_texture(image.texture.id());
     let left_top = mesh.vertices.len() as u32;
     mesh.vertices.push(egui::epaint::Vertex {
         pos: corners[0],
         uv: egui::pos2(0.0, 0.0),
-        color: egui::Color32::WHITE,
+        color: tint,
     });
     mesh.vertices.push(egui::epaint::Vertex {
         pos: corners[1],
         uv: egui::pos2(1.0, 0.0),
-        color: egui::Color32::WHITE,
+        color: tint,
     });
     mesh.vertices.push(egui::epaint::Vertex {
         pos: corners[2],
         uv: egui::pos2(1.0, 1.0),
-        color: egui::Color32::WHITE,
+        color: tint,
     });
     mesh.vertices.push(egui::epaint::Vertex {
         pos: corners[3],
         uv: egui::pos2(0.0, 1.0),
-        color: egui::Color32::WHITE,
+        color: tint,
     });
     mesh.add_triangle(left_top, left_top + 1, left_top + 2);
     mesh.add_triangle(left_top, left_top + 2, left_top + 3);
@@ -615,6 +650,8 @@ struct ImagePassInstance {
     max_ndc: [f32; 2],
     min_uv: [f32; 2],
     max_uv: [f32; 2],
+    /// Overlay opacity; 1 on a Board.
+    opacity: f32,
 }
 
 struct PreparedImagePass {
@@ -643,11 +680,13 @@ struct VsIn {
     @location(2) max_ndc: vec2<f32>,
     @location(3) min_uv: vec2<f32>,
     @location(4) max_uv: vec2<f32>,
+    @location(5) opacity: f32,
 };
 
 struct VsOut {
     @builtin(position) position: vec4<f32>,
     @location(0) uv: vec2<f32>,
+    @location(1) opacity: f32,
 };
 
 @vertex
@@ -656,6 +695,7 @@ fn vs_main(input: VsIn) -> VsOut {
     let ndc = mix(input.min_ndc, input.max_ndc, input.unit_pos);
     output.position = vec4<f32>(ndc, 0.0, 1.0);
     output.uv = mix(input.min_uv, input.max_uv, input.unit_pos);
+    output.opacity = input.opacity;
     return output;
 }
 
@@ -664,7 +704,8 @@ fn vs_main(input: VsIn) -> VsOut {
 
 @fragment
 fn fs_main(input: VsOut) -> @location(0) vec4<f32> {
-    return textureSample(image_tex, image_sampler, input.uv);
+    let color = textureSample(image_tex, image_sampler, input.uv);
+    return vec4<f32>(color.rgb, color.a * input.opacity);
 }
 "#;
 
@@ -714,7 +755,7 @@ impl ImagePassResources {
                 immediate_size: 0,
             });
         let vertex_attributes = eframe::wgpu::vertex_attr_array![0 => Float32x2];
-        let instance_attributes = eframe::wgpu::vertex_attr_array![1 => Float32x2, 2 => Float32x2, 3 => Float32x2, 4 => Float32x2];
+        let instance_attributes = eframe::wgpu::vertex_attr_array![1 => Float32x2, 2 => Float32x2, 3 => Float32x2, 4 => Float32x2, 5 => Float32];
         let pipeline = device.create_render_pipeline(&eframe::wgpu::RenderPipelineDescriptor {
             label: Some("snappyref_canvas_image_pipeline"),
             layout: Some(&pipeline_layout),

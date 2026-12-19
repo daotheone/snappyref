@@ -279,6 +279,8 @@ fn tools() -> Vec<Tool> {
                 "pointer": {"enum": ["mouse", "trackpad"]},
                 "always_on_top": {"type": "boolean"},
                 "sidebar_open": {"type": "boolean"},
+                "overlay": {"type": "boolean", "description": "Windows only. Shows only the board's images, see-through and click-through, over other apps. The user leaves it with Ctrl+Shift+O. Never saved: the app always starts with it off."},
+                "overlay_opacity": {"type": "number", "description": "Windows only. How opaque images are in overlay, 0.1 to 1."},
             }),
             &[],
         ),

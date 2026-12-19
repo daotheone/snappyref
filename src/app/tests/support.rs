@@ -77,7 +77,11 @@ pub(super) fn render_sidebar_for_test(ctx: &egui::Context, app: &mut SnappyRefAp
         can_delete_boards,
         &about,
         &semantic_search,
+        app.overlay_host.supported(),
     );
+    if sidebar_result.overlay_toggle_clicked {
+        app.toggle_overlay(ctx);
+    }
     let board_action = if app.modal_open() {
         None
     } else {
@@ -87,6 +91,59 @@ pub(super) fn render_sidebar_for_test(ctx: &egui::Context, app: &mut SnappyRefAp
     app.handle_semantic_search_settings_action(sidebar_result.semantic_search_action, ctx);
     if sidebar_result.update_action_clicked {
         app.handle_update_action_click(ctx);
+    }
+}
+
+/// Overlay's platform side for tests: the test presses global hotkeys and
+/// reads whether the app holds the opacity keys.
+#[derive(Clone, Default)]
+pub(super) struct FakeOverlayHost(std::rc::Rc<std::cell::RefCell<FakeOverlayState>>);
+
+#[derive(Default)]
+struct FakeOverlayState {
+    pressed: Vec<crate::platform::overlay::OverlayHotkey>,
+    unavailable: Option<String>,
+    active: bool,
+}
+
+impl FakeOverlayHost {
+    /// Gives `app` a Windows-like overlay host and returns its test handle.
+    pub(super) fn install(app: &mut SnappyRefApp) -> Self {
+        let host = Self::default();
+        app.overlay_host = Box::new(host.clone());
+        host
+    }
+
+    pub(super) fn press(&self, hotkey: crate::platform::overlay::OverlayHotkey) {
+        self.0.borrow_mut().pressed.push(hotkey);
+    }
+
+    pub(super) fn make_unavailable(&self, reason: &str) {
+        self.0.borrow_mut().unavailable = Some(reason.to_owned());
+    }
+
+    /// True while the app holds the opacity hotkeys.
+    pub(super) fn active(&self) -> bool {
+        self.0.borrow().active
+    }
+}
+
+impl crate::platform::overlay::OverlayHost for FakeOverlayHost {
+    fn supported(&self) -> bool {
+        true
+    }
+
+    fn unavailable_reason(&self) -> Option<String> {
+        self.0.borrow().unavailable.clone()
+    }
+
+    fn take_hotkeys(&mut self) -> Vec<crate::platform::overlay::OverlayHotkey> {
+        std::mem::take(&mut self.0.borrow_mut().pressed)
+    }
+
+    fn set_active(&mut self, active: bool) -> Option<String> {
+        self.0.borrow_mut().active = active;
+        None
     }
 }
 

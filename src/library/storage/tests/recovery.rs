@@ -54,6 +54,7 @@ fn corrupt_session_payload_restores_defaults_and_preserves_board_viewport() {
                 rotation_snap_degrees: 15.0,
                 pointer_mode: crate::data::PointerMode::Mouse,
                 always_on_top: false,
+                overlay_opacity: 0.6,
                 ai_control: crate::data::AiControlAccess::Off,
                 last_update_check_at: None,
             },

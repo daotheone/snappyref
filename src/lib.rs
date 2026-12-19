@@ -95,6 +95,7 @@ pub fn run() -> eframe::Result<()> {
         ..Default::default()
     };
     configure_startup_activation(&mut options, startup_focus_enabled);
+    platform::overlay::configure_native_options(&mut options);
 
     eframe::run_native(
         "SnappyRef",

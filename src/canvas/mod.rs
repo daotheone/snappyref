@@ -61,6 +61,18 @@ const BACKGROUND_MIN_LOD_LEVEL: i32 = -12;
 const BACKGROUND_MAX_LOD_LEVEL: i32 = 12;
 const IMAGE_DETAIL_PROMOTION_THRESHOLD: f32 = 0.85;
 
+/// How the canvas paints. A Board shows everything on it. An Overlay shows
+/// only the board's images, at one shared opacity, over nothing: the window
+/// behind clears to transparent so the images float over other apps.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum CanvasPresentation {
+    #[default]
+    Board,
+    Overlay {
+        opacity: f32,
+    },
+}
+
 pub struct CanvasState {
     pan: egui::Vec2,
     pub(crate) zoom: f32,
@@ -68,6 +80,7 @@ pub struct CanvasState {
     pub(crate) placement_gap: f32,
     rotation_snap_degrees: f32,
     pointer_mode: crate::data::PointerMode,
+    presentation: CanvasPresentation,
     pub(crate) document: CanvasDocumentState,
     pub(crate) interaction: CanvasInteractionState,
     render: CanvasRenderState,
@@ -376,6 +389,7 @@ impl Default for CanvasState {
             placement_gap: crate::data::DEFAULT_PLACEMENT_GAP,
             rotation_snap_degrees: crate::data::DEFAULT_ROTATION_SNAP_DEGREES,
             pointer_mode: crate::data::PointerMode::default(),
+            presentation: CanvasPresentation::default(),
             document: CanvasDocumentState::default(),
             interaction: CanvasInteractionState::default(),
             render: CanvasRenderState::default(),
@@ -414,6 +428,22 @@ pub fn show(
     input_policy: CanvasInputPolicy,
     debug_labels: bool,
 ) -> CanvasFrameMetrics {
+    if let CanvasPresentation::Overlay { opacity } = state.presentation {
+        // Overlay windows take no input: clicks reach the app underneath.
+        state.interaction.end_gesture();
+        let painter = ui.painter_at(rect);
+        let image_pass = paint_canvas_items(
+            &painter,
+            ui,
+            rect,
+            state,
+            render_state,
+            allow_lod_promotion,
+            debug_labels,
+            Some(opacity),
+        );
+        return CanvasFrameMetrics { image_pass };
+    }
     let now_seconds = ui.input(|input| input.time);
     if step_mouse_wheel_zoom_animation(state, now_seconds) {
         ui.ctx()
@@ -467,6 +497,7 @@ pub fn show(
         render_state,
         allow_lod_promotion,
         debug_labels,
+        None,
     );
     paint_provisional_placement_previews(&painter, rect, state);
     paint_hover_hairline(

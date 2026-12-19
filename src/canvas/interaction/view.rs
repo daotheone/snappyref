@@ -31,6 +31,15 @@ impl CanvasState {
         self.pointer_mode
     }
 
+    pub fn set_presentation(&mut self, presentation: crate::canvas::CanvasPresentation) {
+        self.presentation = presentation;
+    }
+
+    #[cfg(test)]
+    pub fn presentation(&self) -> crate::canvas::CanvasPresentation {
+        self.presentation
+    }
+
     pub fn set_placement_gap(&mut self, gap: f32) {
         self.placement_gap = gap.max(0.0);
     }

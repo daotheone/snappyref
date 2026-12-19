@@ -165,6 +165,90 @@ mod tests {
         );
     }
 
+    /// A Board paints its background, the image, the selection outline and an
+    /// arrow annotation. Overlay keeps only the image, tinted to the overlay
+    /// opacity, so the cleared window shows through everywhere else.
+    #[test]
+    fn overlay_paints_only_images_at_overlay_opacity() {
+        let ctx = egui::Context::default();
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let mut state = CanvasState::default();
+        let (placement, mut image) =
+            test_image_at(1, CanvasImageLod::Working, [100, 100], egui::Pos2::ZERO);
+        let texture = ctx.load_texture(
+            "overlay-test",
+            egui::ColorImage::filled([100, 100], egui::Color32::WHITE),
+            egui::TextureOptions::LINEAR,
+        );
+        let texture_id = texture.id();
+        image.texture = CanvasTexture::Managed(texture);
+        state.install_placement_image(placement, image);
+        state.add_annotation(crate::data::CanvasAnnotation::new(
+            2,
+            crate::data::CanvasAnnotationKind::Arrow,
+            egui::pos2(-200.0, -200.0),
+            egui::pos2(-120.0, -150.0),
+            String::new(),
+            Default::default(),
+            Default::default(),
+            Default::default(),
+            false,
+        ));
+        state.select_placements(&[1]);
+
+        let mut paint = |presentation| {
+            state.set_presentation(presentation);
+            let output = crate::ui::test_frame::run_ui(
+                &ctx,
+                egui::RawInput {
+                    screen_rect: Some(rect),
+                    ..Default::default()
+                },
+                |ui| {
+                    crate::canvas::show(
+                        ui,
+                        rect,
+                        rect,
+                        &mut state,
+                        None,
+                        false,
+                        crate::canvas::CanvasInputPolicy::Blocked,
+                        false,
+                    );
+                },
+            );
+            output
+                .shapes
+                .into_iter()
+                .map(|clipped| clipped.shape)
+                .filter(|shape| !matches!(shape, egui::Shape::Noop))
+                .collect::<Vec<_>>()
+        };
+
+        let board = paint(crate::canvas::CanvasPresentation::Board);
+        assert!(board.iter().any(|shape| matches!(
+            shape,
+            egui::Shape::Rect(r) if r.fill == crate::ui::theme::BACKGROUND && r.rect == rect
+        )));
+        assert!(board.iter().any(|shape| matches!(
+            shape,
+            egui::Shape::Mesh(mesh) if mesh.texture_id == texture_id
+                && mesh.vertices.iter().all(|v| v.color == egui::Color32::WHITE)
+        )));
+        assert!(board.len() > 2, "board shapes: {board:?}");
+
+        let overlay = paint(crate::canvas::CanvasPresentation::Overlay { opacity: 0.4 });
+        let [egui::Shape::Mesh(mesh)] = overlay.as_slice() else {
+            panic!("overlay paints the image mesh alone, got {overlay:?}");
+        };
+        assert_eq!(mesh.texture_id, texture_id);
+        assert!(
+            mesh.vertices
+                .iter()
+                .all(|v| v.color == egui::Color32::from_rgba_premultiplied(102, 102, 102, 102))
+        );
+    }
+
     fn test_image_at(
         placement_id: i64,
         loaded_lod: CanvasImageLod,

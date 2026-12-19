@@ -9,7 +9,7 @@ use super::{
     INNER_WIDTH, SemanticSearchSettingsAction, SemanticSearchSettingsStatus, SidebarRenderResult,
     about,
 };
-use crate::app::TOGGLE_ALWAYS_ON_TOP;
+use crate::app::{TOGGLE_ALWAYS_ON_TOP, TOGGLE_OVERLAY};
 use crate::data::{AiControlAccess, CanvasBackground, PointerMode, WorkspaceSettings};
 use crate::ui::{card, theme};
 
@@ -38,6 +38,7 @@ pub(super) fn show(
     canvas: &mut crate::canvas::CanvasState,
     about: &about::AboutView,
     semantic_search: &SemanticSearchSettingsStatus,
+    overlay_supported: bool,
     result: &mut SidebarRenderResult,
 ) {
     let page_id = egui::Id::new("sidebar-settings-page");
@@ -80,6 +81,9 @@ pub(super) fn show(
     super::scroll(ui, ("sidebar_settings", page), |ui| match page {
         Page::General => {
             result.settings_changed |= general(ui, settings, canvas);
+            if overlay_supported {
+                overlay(ui, settings, result);
+            }
             ai_control(ui, settings, result);
             card::section(ui, "Semantic search");
             if status_row(ui, &search) {
@@ -88,7 +92,7 @@ pub(super) fn show(
             card::section(ui, "About");
             result.update_action_clicked |= status_row(ui, &about);
         }
-        Page::Keys => super::keys::show(ui),
+        Page::Keys => super::keys::show(ui, overlay_supported),
     });
 }
 
@@ -146,6 +150,36 @@ fn general(
         changed = true;
     }
     changed
+}
+
+/// Overlay mode, on Windows. The switch only turns overlay on: while it is on,
+/// the sidebar is hidden and Ctrl+Shift+O leaves it.
+fn overlay(ui: &mut egui::Ui, settings: &mut WorkspaceSettings, result: &mut SidebarRenderResult) {
+    if card::switch(
+        ui,
+        "Overlay",
+        INNER_WIDTH,
+        false,
+        true,
+        Some(TOGGLE_OVERLAY),
+        |p, c, ink| icons::paint(p, c, Icon::Overlay, ink),
+    )
+    .clicked()
+    {
+        result.overlay_toggle_clicked = true;
+    }
+    let mut percent = settings.overlay_opacity * 100.0;
+    ui.horizontal(|ui| {
+        if number(ui, Number::OVERLAY_OPACITY, &mut percent) {
+            settings.overlay_opacity = WorkspaceSettings::clamp_overlay_opacity(percent / 100.0);
+            result.settings_changed = true;
+        }
+    });
+    detail(
+        ui,
+        "Images float over other apps, see-through and click-through. Ctrl+Shift+O \
+         brings the board back.",
+    );
 }
 
 /// Who may drive the app through `snappyref --mcp`, and the config an AI
@@ -273,6 +307,18 @@ impl Number {
         icon: Icon::Gap,
         clamp: WorkspaceSettings::clamp_placement_gap,
     };
+    const OVERLAY_OPACITY: Number = Number {
+        name: "Overlay opacity",
+        short: "Opacity",
+        tooltip: "overlay opacity",
+        unit: "%",
+        icon: Icon::Opacity,
+        clamp: clamp_overlay_percent,
+    };
+}
+
+fn clamp_overlay_percent(percent: f32) -> f32 {
+    WorkspaceSettings::clamp_overlay_opacity(percent / 100.0) * 100.0
 }
 
 /// Typed values clamp into range; text that is not a number reverts.

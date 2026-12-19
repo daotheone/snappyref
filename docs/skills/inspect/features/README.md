@@ -54,3 +54,5 @@ Windows.
   export.
 - [AI control](./ai-control.md): the access setting, MCP tool calls, the
   background launch, and the confirmation an AI client waits on.
+- [Overlay mode](./overlay.md): Windows only. Ctrl+Shift+O floats the board's
+  images over other apps, see-through and click-through.

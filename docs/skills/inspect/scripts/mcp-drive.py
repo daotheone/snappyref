@@ -187,7 +187,13 @@ def expected_result(tool, arguments, reply):
                 accepted = struct.unpack('!f', struct.pack('!f', min(max(value, 0), limit)))[0]
                 if type(actual) not in (int, float) or actual != accepted:
                     return False
-            elif key in ('sidebar_open', 'always_on_top', 'pointer'):
+            elif key == 'overlay_opacity':
+                # Clamped to 10%..100% and rounded to whole percent, as f32.
+                percent = round(min(max(value, 0.1), 1.0) * 100)
+                accepted = struct.unpack('!f', struct.pack('!f', percent / 100))[0]
+                if type(actual) not in (int, float) or actual != accepted:
+                    return False
+            elif key in ('sidebar_open', 'always_on_top', 'overlay', 'pointer'):
                 if type(actual) is not type(value) or actual != value:
                     return False
             else:

@@ -4,13 +4,14 @@ mod control;
 mod editing_interaction;
 mod inspect_media;
 mod inspect_scenarios;
+mod overlay;
 mod performance_reporting;
 mod placement_creation;
 mod semantic_search;
 mod support;
 use support::{
-    InspectImportSample, InspectProgressConfig, InspectScenario, add_inspect_compact_image,
-    add_loaded_record, app_full_harness, app_full_harness_with_startup,
+    FakeOverlayHost, InspectImportSample, InspectProgressConfig, InspectScenario,
+    add_inspect_compact_image, add_loaded_record, app_full_harness, app_full_harness_with_startup,
     app_full_harness_with_step_dt, app_harness, compact_selection_fact, drag_test_pos,
     dropped_file, inspect_bright_red_pixels_in_rect, inspect_click_at, inspect_command_modifier,
     inspect_double_click_at, inspect_placement, inspect_pos, inspect_prepared_loaded_placement,

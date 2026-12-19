@@ -172,6 +172,8 @@ struct SetSettings {
     pointer: Option<PointerMode>,
     always_on_top: Option<bool>,
     sidebar_open: Option<bool>,
+    overlay: Option<bool>,
+    overlay_opacity: Option<f32>,
 }
 
 #[derive(Deserialize)]
@@ -443,8 +445,26 @@ impl SnappyRefApp {
                     pointer,
                     always_on_top,
                     sidebar_open,
+                    overlay,
+                    overlay_opacity,
                 } = arguments(input)?;
+                // Refuse before changing anything, like an unknown field.
+                if (overlay.is_some() || overlay_opacity.is_some())
+                    && !self.overlay_host.supported()
+                {
+                    return Err(crate::platform::overlay::UNSUPPORTED_MESSAGE.to_owned());
+                }
+                if overlay == Some(true)
+                    && !self.overlay_active
+                    && let Some(reason) = self.overlay_refusal()
+                {
+                    return Err(reason);
+                }
                 let always_on_top_before = self.settings.always_on_top;
+                if let Some(opacity) = overlay_opacity {
+                    self.settings.overlay_opacity =
+                        WorkspaceSettings::clamp_overlay_opacity(opacity);
+                }
                 if let Some(gap) = placement_gap {
                     self.settings.placement_gap = WorkspaceSettings::clamp_placement_gap(gap);
                 }
@@ -456,6 +476,11 @@ impl SnappyRefApp {
                 self.settings.always_on_top = always_on_top.unwrap_or(self.settings.always_on_top);
                 self.sidebar_open = sidebar_open.unwrap_or(self.sidebar_open);
                 self.apply_settings_side_effects(ctx, always_on_top_before);
+                match overlay {
+                    Some(true) => self.enter_overlay(ctx)?,
+                    Some(false) => self.leave_overlay(ctx),
+                    None => {}
+                }
                 self.save_user_session();
                 done(Ok(self.settings_json()))
             }
@@ -524,6 +549,8 @@ impl SnappyRefApp {
             "pointer": self.settings.pointer_mode,
             "always_on_top": self.settings.always_on_top,
             "sidebar_open": self.sidebar_open,
+            "overlay": self.overlay_active,
+            "overlay_opacity": self.settings.overlay_opacity,
             "ai_control": self.settings.ai_control,
             "version": env!("CARGO_PKG_VERSION"),
             "search_model": model,

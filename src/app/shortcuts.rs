@@ -79,6 +79,30 @@ pub(crate) const TOGGLE_SIDEBAR: Shortcut = &[Key::Command, Key::Named("B")];
 
 pub(crate) const NEW_BOARD: Shortcut = &[Key::Command, Key::Named("N")];
 pub(crate) const TOGGLE_ALWAYS_ON_TOP: Shortcut = &[Key::Command, Key::Shift, Key::Named("T")];
+/// Overlay's keys are Windows global hotkeys, not egui bindings: while
+/// overlay is on the window never has keyboard focus.
+pub(crate) const TOGGLE_OVERLAY: Shortcut = &[Key::Command, Key::Shift, Key::Named("O")];
+
+pub(crate) const OVERLAY_SHORTCUTS: &[SupportedShortcut] = &[
+    SupportedShortcut {
+        action: "Toggle overlay",
+        keys: TOGGLE_OVERLAY,
+        binding: None,
+        shortcut_action: None,
+    },
+    SupportedShortcut {
+        action: "Overlay opacity up",
+        keys: &[Key::Command, Key::Shift, Key::Named("Up")],
+        binding: None,
+        shortcut_action: None,
+    },
+    SupportedShortcut {
+        action: "Overlay opacity down",
+        keys: &[Key::Command, Key::Shift, Key::Named("Down")],
+        binding: None,
+        shortcut_action: None,
+    },
+];
 /// Board N's digit in sidebar order; the tenth board takes 0.
 pub(crate) const BOARD_DIGITS: [Key; 10] = [
     Key::Named("1"),

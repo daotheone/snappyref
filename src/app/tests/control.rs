@@ -581,7 +581,7 @@ fn settings_tool_clamps_persists_and_refuses_unknown_fields_atomically() {
     .unwrap_err();
     assert_eq!(
         error,
-        "unknown field `unsupported`, expected one of `placement_gap`, `rotation_snap`, `pointer`, `always_on_top`, `sidebar_open`."
+        "unknown field `unsupported`, expected one of `placement_gap`, `rotation_snap`, `pointer`, `always_on_top`, `sidebar_open`, `overlay`, `overlay_opacity`."
     );
     assert_eq!(
         call(&mut app, &ctx, "get_settings", json!({})).unwrap(),
@@ -591,6 +591,79 @@ fn settings_tool_clamps_persists_and_refuses_unknown_fields_atomically() {
     assert_eq!(
         library.load_user_session().unwrap().settings.placement_gap,
         128.0
+    );
+}
+
+#[test]
+fn settings_tool_turns_overlay_on_and_off_where_the_platform_has_it() {
+    let root = TempRoot::new("snappyref-control-overlay");
+    let (mut app, ctx) = control_app(&root);
+    let host = super::FakeOverlayHost::install(&mut app);
+    // The first-launch search prompt is a dialog, and overlay waits for dialogs.
+    app.settings.semantic_search_first_launch_prompt_seen = true;
+
+    let on = call(
+        &mut app,
+        &ctx,
+        "set_settings",
+        json!({"overlay": true, "overlay_opacity": 5}),
+    )
+    .unwrap();
+    assert_eq!(on["overlay"], true);
+    assert_eq!(on["overlay_opacity"], 1.0);
+    assert!(host.active());
+
+    let off = call(&mut app, &ctx, "set_settings", json!({"overlay": false})).unwrap();
+    assert_eq!(off["overlay"], false);
+    assert_eq!(off["overlay_opacity"], 1.0);
+    assert!(!host.active());
+}
+
+#[test]
+fn settings_tool_refuses_overlay_off_windows_and_changes_nothing() {
+    let root = TempRoot::new("snappyref-control-overlay-unsupported");
+    let (mut app, ctx) = control_app(&root);
+    let before = call(&mut app, &ctx, "get_settings", json!({})).unwrap();
+
+    let error = call(
+        &mut app,
+        &ctx,
+        "set_settings",
+        json!({"placement_gap": 12, "overlay": true}),
+    )
+    .unwrap_err();
+
+    assert_eq!(error, "Overlay mode is available on Windows only");
+    assert_eq!(
+        call(&mut app, &ctx, "get_settings", json!({})).unwrap(),
+        before
+    );
+    assert_eq!(before["overlay"], false);
+}
+
+#[test]
+fn settings_tool_refuses_overlay_without_its_hotkey_and_changes_nothing() {
+    let root = TempRoot::new("snappyref-control-overlay-taken");
+    let (mut app, ctx) = control_app(&root);
+    let host = super::FakeOverlayHost::install(&mut app);
+    host.make_unavailable("Overlay needs Ctrl+Shift+O, and another app holds it.");
+    let before = call(&mut app, &ctx, "get_settings", json!({})).unwrap();
+
+    let error = call(
+        &mut app,
+        &ctx,
+        "set_settings",
+        json!({"overlay_opacity": 0.3, "overlay": true}),
+    )
+    .unwrap_err();
+
+    assert_eq!(
+        error,
+        "Overlay needs Ctrl+Shift+O, and another app holds it."
+    );
+    assert_eq!(
+        call(&mut app, &ctx, "get_settings", json!({})).unwrap(),
+        before
     );
 }
 

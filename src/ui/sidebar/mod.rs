@@ -41,6 +41,8 @@ pub(crate) struct SidebarRenderResult {
     pub update_action_clicked: bool,
     pub semantic_search_action: Option<SemanticSearchSettingsAction>,
     pub copy_mcp_config_clicked: bool,
+    /// True when the Overlay switch was clicked this frame.
+    pub overlay_toggle_clicked: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -126,6 +128,7 @@ pub(crate) fn show_sidebar(
     can_delete_boards: bool,
     about: &AboutView,
     semantic_search: &SemanticSearchSettingsStatus,
+    overlay_supported: bool,
 ) -> SidebarRenderResult {
     let entrance = motion::overlay_entrance(ctx, egui::Id::new("sidebar_entrance"), sidebar_open);
     let mut result = SidebarRenderResult {
@@ -135,6 +138,7 @@ pub(crate) fn show_sidebar(
         update_action_clicked: false,
         semantic_search_action: None,
         copy_mcp_config_clicked: false,
+        overlay_toggle_clicked: false,
     };
     if !sidebar_open {
         return result;
@@ -197,6 +201,7 @@ pub(crate) fn show_sidebar(
                             canvas,
                             about,
                             semantic_search,
+                            overlay_supported,
                             &mut result,
                         );
                     }

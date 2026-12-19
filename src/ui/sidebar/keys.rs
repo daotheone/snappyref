@@ -2,15 +2,20 @@
 
 use eframe::egui;
 
-use crate::app::{CORE_SHORTCUTS, LAYOUT_AND_HISTORY_SHORTCUTS, SupportedShortcut};
+use crate::app::{
+    CORE_SHORTCUTS, LAYOUT_AND_HISTORY_SHORTCUTS, OVERLAY_SHORTCUTS, SupportedShortcut,
+};
 use crate::ui::{card, shortcut, theme};
 
 /// Chips need 4 above and below to stay clear of their neighbors.
 const ROW_HEIGHT: f32 = 26.0;
 
-pub(super) fn show(ui: &mut egui::Ui) {
+pub(super) fn show(ui: &mut egui::Ui, overlay_supported: bool) {
     group(ui, "Core actions", CORE_SHORTCUTS);
     group(ui, "Layout + history", LAYOUT_AND_HISTORY_SHORTCUTS);
+    if overlay_supported {
+        group(ui, "Overlay (work in any app)", OVERLAY_SHORTCUTS);
+    }
 }
 
 fn group(ui: &mut egui::Ui, title: &str, rows: &[SupportedShortcut]) {

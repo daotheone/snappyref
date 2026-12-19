@@ -23,6 +23,7 @@ mod control;
 mod dialogs;
 mod history;
 mod import_intake;
+mod overlay;
 pub(crate) mod perf_scenario;
 mod pureref_exchange;
 mod sidebar_session;
@@ -38,8 +39,8 @@ use updates::UpdateFlow;
 
 use crate::canvas::ArrangeLayout;
 pub(crate) use shortcuts::{
-    BOARD_DIGITS, CORE_SHORTCUTS, LAYOUT_AND_HISTORY_SHORTCUTS, NEW_BOARD, SupportedShortcut,
-    TOGGLE_ALWAYS_ON_TOP, TOGGLE_SIDEBAR, UNGROUP,
+    BOARD_DIGITS, CORE_SHORTCUTS, LAYOUT_AND_HISTORY_SHORTCUTS, NEW_BOARD, OVERLAY_SHORTCUTS,
+    SupportedShortcut, TOGGLE_ALWAYS_ON_TOP, TOGGLE_OVERLAY, TOGGLE_SIDEBAR, UNGROUP,
 };
 use shortcuts::{
     SupportedShortcutAction, delete_shortcut_pressed, settle_direction_pressed, shortcut_pressed,
@@ -228,6 +229,10 @@ pub struct SnappyRefApp {
     /// Asks where to save an export. Tests replace the native save panel.
     pureref_save_path: Box<dyn FnMut(&eframe::Frame, &str) -> Option<std::path::PathBuf>>,
     control: control::AppControl,
+    /// Overlay mode. A session mode, never saved: every launch starts on the
+    /// board. See [`overlay`].
+    overlay_active: bool,
+    overlay_host: Box<dyn crate::platform::overlay::OverlayHost>,
 }
 
 impl SnappyRefApp {
@@ -244,6 +249,7 @@ impl SnappyRefApp {
             UpdateConfig::default(),
         );
         app.persist_window_state = config.persist_window_state_enabled();
+        app.overlay_host = crate::platform::overlay::install(cc);
         app.perf_log = config.perf_log_enabled().then(|| PerfLogState {
             app_started_at: Instant::now(),
             startup_logged: false,
@@ -334,6 +340,8 @@ impl SnappyRefApp {
             pureref_export_requested: false,
             pureref_save_path: Box::new(crate::platform::save_dialog::pureref_save_path),
             control: Default::default(),
+            overlay_active: false,
+            overlay_host: Box::new(crate::platform::overlay::Unsupported),
         }
     }
 
@@ -1108,6 +1116,7 @@ impl SnappyRefApp {
             .set_rotation_snap_degrees(self.settings.rotation_snap_degrees);
         self.canvas.set_placement_gap(self.settings.placement_gap);
         self.canvas.set_pointer_mode(self.settings.pointer_mode);
+        self.canvas.set_presentation(self.canvas_presentation());
     }
 
     pub(super) fn apply_settings_side_effects(
@@ -1138,7 +1147,8 @@ impl SnappyRefApp {
     }
 
     fn apply_always_on_top_window_level(&self, ctx: &egui::Context) {
-        let level = if self.settings.always_on_top {
+        // Overlay holds the window on top until it ends.
+        let level = if self.settings.always_on_top || self.overlay_active {
             egui::viewport::WindowLevel::AlwaysOnTop
         } else {
             egui::viewport::WindowLevel::Normal
@@ -1190,6 +1200,7 @@ impl eframe::App for SnappyRefApp {
         self.handle_pureref_exchange_results(ctx);
         self.search.handle_results();
         self.drive_control(ctx);
+        self.drive_overlay(ctx);
         self.drive_semantic_search_install(ctx);
         self.drive_embedding_backfill(ctx);
         let settled_idle = self.app_settled_idle();
@@ -1202,6 +1213,10 @@ impl eframe::App for SnappyRefApp {
         self.update_window_state(ui.ctx());
         ui.set_clip_rect(screen_rect);
         ui.expand_to_include_rect(screen_rect);
+        if self.overlay_active {
+            self.show_overlay_frame(ui, screen_rect);
+            return;
+        }
         // A dialog owns the keyboard: shortcuts must not change what it asks about.
         self.handle_history_shortcuts(ui.ctx());
         if self.drive_perf_scenario(ui.ctx(), screen_rect) {
@@ -1304,7 +1319,11 @@ impl eframe::App for SnappyRefApp {
             can_delete_boards,
             &about,
             &semantic_search,
+            self.overlay_host.supported(),
         );
+        if sidebar_result.overlay_toggle_clicked {
+            self.toggle_overlay(ui.ctx());
+        }
         let board_action = if self.modal_open() {
             None
         } else {
@@ -1365,6 +1384,10 @@ impl eframe::App for SnappyRefApp {
     }
 
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        if self.overlay_active {
+            // The window's see-through surface shows the desktop here.
+            return [0.0; 4];
+        }
         crate::ui::theme::BACKGROUND.to_normalized_gamma_f32()
     }
 }

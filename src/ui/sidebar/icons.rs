@@ -13,6 +13,8 @@ pub(super) enum Icon {
     Rotation,
     Gap,
     OnTop,
+    Overlay,
+    Opacity,
     Ask,
     FullAccess,
     General,
@@ -90,6 +92,20 @@ pub(super) fn paint(p: &egui::Painter, center: Pos2, icon: Icon, color: Color32)
                 1.5 * scale,
                 color,
             );
+        }
+        Icon::Overlay => {
+            frame(1.5, 5.5, 9.0, 9.0, 1.5);
+            frame(5.5, 1.5, 9.0, 9.0, 1.5);
+        }
+        Icon::Opacity => {
+            p.circle_stroke(point(8.0, 8.0), 6.0 * scale, stroke);
+            let half: Vec<_> = (0..=16)
+                .map(|i| {
+                    let angle = (-90.0 + 180.0 * i as f32 / 16.0_f32).to_radians();
+                    point(8.0 + 6.0 * angle.cos(), 8.0 + 6.0 * angle.sin())
+                })
+                .collect();
+            p.add(egui::Shape::convex_polygon(half, color, Stroke::NONE));
         }
         Icon::Ask => {
             frame(1.5, 2.0, 13.0, 9.5, 2.5);

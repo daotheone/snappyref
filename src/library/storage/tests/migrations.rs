@@ -375,6 +375,8 @@ fn library_written_by_v0_2_0_opens_with_boards_content_and_session() {
                 rotation_snap_degrees: 30.0,
                 pointer_mode: PointerMode::Trackpad,
                 always_on_top: true,
+                // v0.2.0 predates overlay, so its opacity starts at 60%.
+                overlay_opacity: 0.6,
                 ai_control: Default::default(),
                 last_update_check_at: Some(1_779_000_000_000),
             },

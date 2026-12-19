@@ -7,6 +7,7 @@ pub const DEFAULT_CANVAS_IMAGE_MAX_SIDE: u32 = 2000;
 pub const DEFAULT_PLACEMENT_TARGET_AREA: f32 = 90_000.0;
 pub const DEFAULT_ROTATION_SNAP_DEGREES: f32 = 15.0;
 pub const DEFAULT_VIEWPORT_ZOOM: f32 = 0.45;
+pub const DEFAULT_OVERLAY_OPACITY: f32 = 0.6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CanvasImageLod {
@@ -107,6 +108,11 @@ pub struct WorkspaceSettings {
     pub pointer_mode: PointerMode,
     #[serde(default)]
     pub always_on_top: bool,
+    /// How opaque images draw while overlay mode is on. Overlay itself never
+    /// persists; this level does, so the next overlay starts where the last
+    /// one ended.
+    #[serde(default = "default_overlay_opacity")]
+    pub overlay_opacity: f32,
     #[serde(default)]
     pub ai_control: AiControlAccess,
     /// Unix-epoch milliseconds of the most recent completed update
@@ -119,6 +125,10 @@ pub struct WorkspaceSettings {
 impl WorkspaceSettings {
     pub const MAX_PLACEMENT_GAP: f32 = 128.0;
     pub const MAX_ROTATION_SNAP_DEGREES: f32 = 180.0;
+    /// Overlay never goes fully invisible: the user must still see the board
+    /// they are about to bring back.
+    pub const MIN_OVERLAY_OPACITY: f32 = 0.1;
+    pub const OVERLAY_OPACITY_STEP: f32 = 0.1;
 
     pub fn clamp_placement_gap(value: f32) -> f32 {
         value.clamp(0.0, Self::MAX_PLACEMENT_GAP)
@@ -126,6 +136,17 @@ impl WorkspaceSettings {
 
     pub fn clamp_rotation_snap_degrees(value: f32) -> f32 {
         value.clamp(0.0, Self::MAX_ROTATION_SNAP_DEGREES)
+    }
+
+    /// Clamps to 10%..100% and rounds to whole percent, so repeated steps
+    /// land on 0.6, 0.7, ... rather than drifting floats.
+    pub fn clamp_overlay_opacity(value: f32) -> f32 {
+        let value = if value.is_finite() {
+            value
+        } else {
+            DEFAULT_OVERLAY_OPACITY
+        };
+        (value.clamp(Self::MIN_OVERLAY_OPACITY, 1.0) * 100.0).round() / 100.0
     }
 }
 
@@ -145,6 +166,10 @@ fn default_rotation_snap_degrees() -> f32 {
     DEFAULT_ROTATION_SNAP_DEGREES
 }
 
+fn default_overlay_opacity() -> f32 {
+    DEFAULT_OVERLAY_OPACITY
+}
+
 impl Default for WorkspaceSettings {
     fn default() -> Self {
         Self {
@@ -155,6 +180,7 @@ impl Default for WorkspaceSettings {
             rotation_snap_degrees: DEFAULT_ROTATION_SNAP_DEGREES,
             pointer_mode: PointerMode::default(),
             always_on_top: false,
+            overlay_opacity: DEFAULT_OVERLAY_OPACITY,
             ai_control: AiControlAccess::default(),
             last_update_check_at: None,
         }

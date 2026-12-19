@@ -92,7 +92,8 @@ pub(crate) fn configure_native_options(options: &mut eframe::NativeOptions) {
 
 /// Window commands that turn overlay on or off. Always on top follows
 /// `always_on_top || active`, so leaving overlay restores the user's setting.
-pub(crate) fn window_commands(active: bool, always_on_top: bool) -> [egui::ViewportCommand; 2] {
+/// The title bar and frame hide with overlay, so only images float.
+pub(crate) fn window_commands(active: bool, always_on_top: bool) -> [egui::ViewportCommand; 3] {
     let level = if active || always_on_top {
         egui::viewport::WindowLevel::AlwaysOnTop
     } else {
@@ -101,5 +102,6 @@ pub(crate) fn window_commands(active: bool, always_on_top: bool) -> [egui::Viewp
     [
         egui::ViewportCommand::MousePassthrough(active),
         egui::ViewportCommand::WindowLevel(level),
+        egui::ViewportCommand::Decorations(!active),
     ]
 }

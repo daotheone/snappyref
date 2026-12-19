@@ -1881,8 +1881,12 @@ fn process_viewport_command(
             {
                 use winit::platform::windows::WindowExtWindows as _;
 
-                // don't request the undecorated-window drop shadow in fullscreen (#8399)
-                window.set_undecorated_shadow(!v && window.fullscreen().is_none());
+                // SnappyRef patch: never request the undecorated-window drop
+                // shadow. SnappyRef drops the frame only for overlay, where the
+                // shadow brings back Windows 11's border around the
+                // see-through window.
+                let _ = v;
+                window.set_undecorated_shadow(false);
             }
         }
         ViewportCommand::WindowLevel(l) => window.set_window_level(match l {

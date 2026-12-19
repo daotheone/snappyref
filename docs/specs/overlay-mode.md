@@ -41,6 +41,7 @@ On Windows, a new **overlay mode**. Pressing **Ctrl+Shift+O** from any app float
 27. As an AI client, I want `get_settings` to report `overlay` and `overlay_opacity`, so that I know the current state.
 28. As an AI client, I want an overlay request refused with the reason and nothing else changed, when the platform lacks overlay or overlay can't start, so that a failed call has no side effects.
 29. As a user an AI turned overlay on for, I want Ctrl+Shift+O to always get me out, so that an AI can never trap me.
+30. As an artist, I want the window's title bar hidden in overlay, and my images to stay exactly where they were on screen as it hides and returns, so that nothing but my references sits over my work.
 
 ## Implementation Decisions
 
@@ -59,6 +60,7 @@ On Windows, a new **overlay mode**. Pressing **Ctrl+Shift+O** from any app float
 - **Click-through and always on top** go through egui viewport commands (`MousePassthrough`, `WindowLevel`). The window level is "always on top" while overlay is on or the user's setting is on; leaving overlay reapplies the user's setting. Winit makes a click-through window `WS_EX_LAYERED`, so the Windows host gives it layer attributes at full alpha once the style lands; otherwise a layered window shows nothing.
 - **No redirection surface.** A layered window normally keeps a GDI redirection surface under its DirectComposition content, and that surface shows opaque white through every see-through pixel. On real hardware this made the first overlay white. The vendored egui-winit therefore creates a transparent window with `WS_EX_NOREDIRECTIONBITMAP`, which can only be set at creation. Every Windows session already presents through DirectComposition, so nothing else used the surface.
 - **Opacity is drawn per image, not set on the window.** The canvas has a presentation, `Board` or `Overlay { opacity }`. In overlay the canvas skips the background, groups, annotations, placeholders, selection and editing aids, and paints only loaded images. The native image pass carries a per-instance opacity, and egui meshes and SVGs use a tint.
+- **Title bar:** overlay sends `ViewportCommand::Decorations(false)` with its other window commands, and leaving sends `Decorations(true)`. Without the frame, the window's content area grows and moves (on a maximised 1920x1080 window, from 1920x1057 at y=23 to 1920x1080 at y=0), and the canvas is anchored to that area's centre, so every image would jump. For half a second after each toggle the app cancels any move of the canvas centre on screen by panning the other way. Later moves are the user's, and images move with the window as before. The frameless size is never saved as the window size. The vendored egui-winit never requests the frameless drop shadow, which on Windows 11 would outline the see-through window with a gray border.
 - **App frame in overlay:** only the canvas renders (input blocked), plus residency LOD dispatch and debounced persistence. The sidebar, search palette, context menu, status line and dialogs aren't drawn but keep their state (the context menu is closed on entry). The clear colour is fully transparent.
 - **Refusal order:** host reason (toggle hotkey taken, or no DirectX 12 see-through surface), then "Close the open dialog before turning on overlay". The first-launch Semantic Search prompt counts as a dialog.
 - **Sidebar:** the General page gets an "Overlay" switch (turn-on only, since the sidebar is hidden during overlay), an "Opacity" percent field and a one-line explanation, shown only when the host supports overlay. The Keys page gains an "Overlay (work in any app)" group listing the three hotkeys. New icons: Overlay and Opacity.
@@ -68,7 +70,7 @@ On Windows, a new **overlay mode**. Pressing **Ctrl+Shift+O** from any app float
 
 - **Good tests** drive the app at the boundary users and processes cross: global hotkeys in, and out come window commands, the clear colour, the canvas presentation, painted shapes, saved settings and MCP replies. They use literal expected values, never values computed by the code under test, and pair every absence assertion with a positive case.
 - **Main seam: the `OverlayHost` trait.** A `FakeOverlayHost` in the app test support lets tests press hotkeys, make overlay unavailable and read whether the app holds the opacity keys. No other new seam.
-- **App tests:** enter and leave restore the board (passthrough on and off, window level back to the user's choice), the refusal changes nothing and shows the reason, opacity steps clamp at 100% and 10% and survive a restart while overlay itself doesn't, and the sidebar is hidden and comes back (kittest full-app harness).
+- **App tests:** enter and leave restore the board (passthrough on and off, window level back to the user's choice, title bar hidden and back), images keep their screen position while the title bar hides and returns but move with a later user move of the window, the frameless size is not saved, the refusal changes nothing and shows the reason, opacity steps clamp at 100% and 10% and survive a restart while overlay itself doesn't, and the sidebar is hidden and comes back (kittest full-app harness).
 - **Canvas test:** the overlay presentation paints exactly one shape, the image mesh, tinted to the overlay opacity. The board presentation paints the background and other shapes. This follows the existing shape-order test in the canvas render tests.
 - **MCP tests:** turning overlay on and off with opacity clamping, and atomic refusal off Windows and when the hotkey is taken. These follow the existing `set_settings` tests. The MCP drive validator script and its unit test also know the new fields.
 - **Inspect scenario `overlay-mode`** (registered in the scenario runner): drives the hotkeys through the fake host and asserts raw frame alpha: 0 on empty canvas, 153 on the image at 60% and 204 at 80%, with no transparent pixels on the board before and after. The artifact PNGs composite premultiplied pixels a second time, so the overlay frames look darker than on screen; trust the alpha facts.
@@ -97,7 +99,6 @@ Still open:
 - Overlay on macOS (or Linux).
 - A colour-key transparency fallback.
 - Temporary interaction while in overlay (for example hold a key to click). Overlay is always fully click-through.
-- Hiding the native window frame in overlay; only in-app UI is hidden.
 - A UI for remapping the overlay hotkeys.
 - Per-image or per-board overlay opacity.
 

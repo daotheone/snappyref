@@ -44,6 +44,11 @@ impl CanvasState {
         self.placement_gap = gap.max(0.0);
     }
 
+    /// Moves the view by `delta` screen points without changing zoom.
+    pub fn pan_by(&mut self, delta: egui::Vec2) {
+        self.pan += delta;
+    }
+
     pub fn viewport_state(&self) -> ViewportState {
         ViewportState {
             camera_pan_x: self.pan.x,

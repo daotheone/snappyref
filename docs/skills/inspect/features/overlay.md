@@ -50,10 +50,12 @@ Preconditions:
 
 ## Gotchas
 
-- No scenario proves the native window: the see-through DirectComposition
-  surface, the click-through layered style, or that Windows delivers the
-  global hotkeys. Check those on Windows with
-  [use-windows](../../use-windows/SKILL.md) before calling overlay verified.
+- No scenario proves the native window. `tests/overlay_window.rs` checks its
+  style on Windows: click-through makes it layered, and it has no redirection
+  surface. Without that, see-through pixels show opaque white. Whether pixels
+  really come out see-through, and whether Windows delivers the global
+  hotkeys, still needs a check on Windows with
+  [use-windows](../../use-windows/SKILL.md).
 - Artifact frames composite the raw frame over the board background as if it
   were unpremultiplied, so overlay frames look darker than on screen. Trust
   the alpha facts.

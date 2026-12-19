@@ -1,6 +1,6 @@
 # Spec: Windows overlay mode
 
-Status: implemented on branch `claude/laughing-faraday-g5sha9`, open as daotheone/snappyref#1. **Remaining work: verify on real Windows hardware and fix whatever that turns up.** Everything below is the agreed design; it was settled with the user in a grilling session and is already in the code.
+Status: implemented and verified on Windows hardware, with the checks listed under Remaining work still open. Everything below is the agreed design; it was settled with the user in a grilling session and is already in the code.
 
 ## Problem Statement
 
@@ -57,6 +57,7 @@ On Windows, a new **overlay mode**. Pressing **Ctrl+Shift+O** from any app float
 - **Real transparency:** on Windows the window is always created transparent, and the wgpu setup prefers the DirectX 12 adapter, presenting through DirectComposition (`Dx12SwapchainKind::DxgiFromVisual`), the swapchain kind that supports per-pixel alpha (verified in wgpu 30's source). Vulkan comes first in wgpu's adapter order and its Windows swapchains are opaque, hence the custom adapter selector, which falls back to any adapter. If the active adapter isn't DirectX 12, overlay reports itself unavailable. **This renderer change applies to every Windows session**, not only during overlay. Outside overlay the app clears to its opaque background, so it looks as before.
 - **No colour key.** The user explicitly rejected the colour-key fallback. If per-pixel transparency is unavailable, overlay refuses.
 - **Click-through and always on top** go through egui viewport commands (`MousePassthrough`, `WindowLevel`). The window level is "always on top" while overlay is on or the user's setting is on; leaving overlay reapplies the user's setting. Winit makes a click-through window `WS_EX_LAYERED`, so the Windows host gives it layer attributes at full alpha once the style lands; otherwise a layered window shows nothing.
+- **No redirection surface.** A layered window normally keeps a GDI redirection surface under its DirectComposition content, and that surface shows opaque white through every see-through pixel. On real hardware this made the first overlay white. The vendored egui-winit therefore creates a transparent window with `WS_EX_NOREDIRECTIONBITMAP`, which can only be set at creation. Every Windows session already presents through DirectComposition, so nothing else used the surface.
 - **Opacity is drawn per image, not set on the window.** The canvas has a presentation, `Board` or `Overlay { opacity }`. In overlay the canvas skips the background, groups, annotations, placeholders, selection and editing aids, and paints only loaded images. The native image pass carries a per-instance opacity, and egui meshes and SVGs use a tint.
 - **App frame in overlay:** only the canvas renders (input blocked), plus residency LOD dispatch and debounced persistence. The sidebar, search palette, context menu, status line and dialogs aren't drawn but keep their state (the context menu is closed on entry). The clear colour is fully transparent.
 - **Refusal order:** host reason (toggle hotkey taken, or no DirectX 12 see-through surface), then "Close the open dialog before turning on overlay". The first-launch Semantic Search prompt counts as a dialog.
@@ -71,19 +72,25 @@ On Windows, a new **overlay mode**. Pressing **Ctrl+Shift+O** from any app float
 - **Canvas test:** the overlay presentation paints exactly one shape, the image mesh, tinted to the overlay opacity. The board presentation paints the background and other shapes. This follows the existing shape-order test in the canvas render tests.
 - **MCP tests:** turning overlay on and off with opacity clamping, and atomic refusal off Windows and when the hotkey is taken. These follow the existing `set_settings` tests. The MCP drive validator script and its unit test also know the new fields.
 - **Inspect scenario `overlay-mode`** (registered in the scenario runner): drives the hotkeys through the fake host and asserts raw frame alpha: 0 on empty canvas, 153 on the image at 60% and 204 at 80%, with no transparent pixels on the board before and after. The artifact PNGs composite premultiplied pixels a second time, so the overlay frames look darker than on screen; trust the alpha facts.
+- **Native window test:** `tests/overlay_window.rs` (Windows only, its own process because winit allows one event loop per process) creates the real transparent window, makes it click-through as overlay does, and asserts the window is layered, click-through and has no redirection surface.
 - **Feature map:** `docs/skills/inspect/features/overlay.md` documents the entry points, coverage and gaps.
 
-## Remaining work for the local agent
+## Remaining work
 
-1. On a real Windows machine (follow the use-windows skill), build and run the branch, then check:
-   - the window looks and behaves normally outside overlay with the DirectX 12 + DirectComposition renderer (startup time, resize, no flashes; measure with perf-profiling against `main`)
-   - Ctrl+Shift+O makes the background truly see-through, with smooth image edges
-   - clicks and keys reach the app underneath, and the window stays visible once it becomes layered (the riskiest part: layered window plus DirectComposition)
-   - the hotkeys work with another app focused, including a full-screen one, and the opacity keys step and repeat
-   - leaving overlay restores the sidebar and the Always on top setting
-   - a conflict (another app holding Ctrl+Shift+O) refuses with the status message
-2. Fix whatever fails, keeping the design above. If the layered-window step breaks DirectComposition rendering, that's the decision point to bring back to the user.
-3. Run the full repo checks from AGENTS.md on macOS too (clippy `-D warnings` for macOS hasn't been run; the non-Windows code path was only checked on Linux).
+Checked on Windows 11 (NVIDIA, DirectX 12) after the redirection-surface fix:
+
+- the board looks as before with the DirectX 12 + DirectComposition renderer
+- Ctrl+Shift+O, with another app focused, makes the background see-through with smooth image edges
+- clicks reach the app underneath, and the window stays visible and on top while layered
+- Ctrl+Shift+Up steps opacity (60% to 80%), and the level survives a restart
+- leaving overlay restores click-through, the window level and a maximised window
+- fmt, clippy `-D warnings` and the full test suite pass on Windows
+
+Still open:
+
+1. On Windows: startup time against `main` (perf-profiling), resize flashes, the hotkeys over a full-screen app, holding an opacity key to repeat, and the refusal when another app holds Ctrl+Shift+O (covered by app tests, not yet by hand).
+2. One un-maximise was seen on entering overlay before the fix (a maximised window came back 960x640); it did not reproduce afterwards. Watch for it.
+3. Run the full repo checks from AGENTS.md on macOS (clippy `-D warnings` for macOS hasn't been run; the non-Windows code path was only checked on Linux).
 
 ## Out of Scope
 

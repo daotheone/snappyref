@@ -2208,6 +2208,14 @@ pub fn create_winit_window_attributes(
         // don't request the undecorated-window drop shadow in fullscreen (#8399)
         let want_undecorated_shadow = !decorations.unwrap_or(true) && !fullscreen.unwrap_or(false);
         window_attributes = window_attributes.with_undecorated_shadow(want_undecorated_shadow);
+
+        // SnappyRef patch: a transparent window presents only through
+        // DirectComposition. Without this, a click-through (layered) window
+        // keeps an opaque redirection surface that shows white through every
+        // see-through pixel. The style can only be set at creation.
+        if transparent.unwrap_or(false) {
+            window_attributes = window_attributes.with_no_redirection_bitmap(true);
+        }
     }
 
     #[cfg(target_os = "macos")]

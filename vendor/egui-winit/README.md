@@ -18,8 +18,19 @@ crate's share of [egui#8571](https://github.com/emilk/egui/pull/8571), which
 [vendor/eframe](../eframe/README.md) describes. It goes away with an egui
 release that contains that change. The paste change stays.
 
+The third is in `create_winit_window_attributes` in `src/lib.rs`. On Windows a
+transparent viewport is created with `with_no_redirection_bitmap(true)`
+(`WS_EX_NOREDIRECTIONBITMAP`). SnappyRef's Windows window is transparent and
+presents through DirectComposition. Overlay mode makes it click-through, which
+makes it a layered window, and a layered window with a redirection surface
+shows that surface as opaque white through every see-through pixel. The style
+can only be set when the window is created, so it cannot live in SnappyRef's
+own code. `tests/overlay_window.rs` checks the created window's style. Keep
+this patch on every egui bump.
+
 ## Refreshing on an egui bump
 
 Follow the shared [vendored-crate refresh procedure](../eframe/README.md#refreshing-the-vendored-crates).
-It covers both local patches, including reapplying the screenshot patch until
-an upstream release contains #8571.
+It covers the local patches, including reapplying the screenshot patch until
+an upstream release contains #8571. Reapply the no-redirection-surface patch
+and run `cargo test --locked --test overlay_window` on Windows.

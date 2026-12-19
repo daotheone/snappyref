@@ -44,7 +44,8 @@ fn corrupt_session_payload_restores_defaults_and_preserves_board_viewport() {
                 outer_x: None,
                 outer_y: None,
                 inner_width: None,
-                inner_height: None
+                inner_height: None,
+                maximized: false
             },
             settings: crate::data::WorkspaceSettings {
                 placement_gap: 0.0,

@@ -74,6 +74,11 @@ pub struct WindowState {
     pub inner_width: Option<f32>,
     #[serde(default)]
     pub inner_height: Option<f32>,
+    /// The window was maximized. The size and position above stay the
+    /// restored window's, so un-maximizing returns to it instead of a
+    /// screen-sized window that only looks maximized.
+    #[serde(default)]
+    pub maximized: bool,
 }
 
 impl WindowState {

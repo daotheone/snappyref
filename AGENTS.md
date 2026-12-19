@@ -50,6 +50,11 @@ When the user wants to test a build by hand, stop the previous instance and run
 in the background with a timeout of at least two hours. The shared root keeps
 their imported images and the downloaded model.
 
+Every time you install the app on this machine, run `cargo clean` in that
+worktree once the install succeeds. It deletes `target/`, which holds all
+builds, test binaries, and inspect artifacts. Never delete the
+`SNAPPYREF_DATA_ROOT` data, `library/`, `models/`, or the installed app itself.
+
 ## Testing
 
 Test behavior at the boundary users or processes cross, with concrete inputs
@@ -146,3 +151,17 @@ The code is the visual vocabulary. Reuse it before building new widgets:
 - read the relevant component/module before changing a pattern
 - use inspect scenarios/artifacts as runtime visual evidence
 - when visual semantics change, update the owning token/component comment, API name, test, or inspect scenario in the same change
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as local markdown files under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage roles, each label string equal to its role name. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one root `CONTEXT.md` plus `docs/adr/`, both created only when needed. See `docs/agents/domain.md`.

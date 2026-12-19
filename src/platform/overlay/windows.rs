@@ -29,6 +29,8 @@ const UNREGISTER_OPACITY_KEYS: u32 = WM_APP + 2;
 const REPLY_TIMEOUT: Duration = Duration::from_secs(1);
 
 pub(super) fn configure_native_options(options: &mut eframe::NativeOptions) {
+    // The vendored egui-winit creates a transparent window without a
+    // redirection surface; see vendor/egui-winit/README.md.
     options.viewport = std::mem::take(&mut options.viewport).with_transparent(true);
     let mut setup = eframe::egui_wgpu::WgpuSetupCreateNew::without_display_handle();
     setup

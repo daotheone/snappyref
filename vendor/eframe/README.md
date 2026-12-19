@@ -38,8 +38,8 @@ already implements that behavior.
 
 Once the release contains #8571, remove the screenshot changes. `eframe` and
 `egui-wgpu` can then return to crates.io by deleting their directories and
-`[patch.crates-io]` entries. Keep `egui-winit` vendored while its paste fix is
-still needed.
+`[patch.crates-io]` entries. Keep `egui-winit` vendored while its paste fix or
+its Windows no-redirection-surface patch is still needed.
 
 Build the debug app with `cargo build --locked --bin snappyref`, run
 `docs/skills/inspect/scripts/mcp-drive.py docs/skills/inspect/scripts/mcp-all-tools.json`,

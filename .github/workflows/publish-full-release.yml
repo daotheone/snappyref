@@ -11,7 +11,7 @@ on:
       notes_url:
         description: Release notes URL included in the signed update manifest
         required: true
-        default: https://github.com/noelcserepy/snappyref/releases
+        default: https://github.com/daotheone/snappyref/releases
         type: string
       ref:
         description: Git ref to build

@@ -4,6 +4,14 @@ SnappyRef releases are app-only updates published as this repo's GitHub
 Releases. Semantic Search assets are distributed separately and are not bundled
 into ordinary app release zips.
 
+This fork (`daotheone/snappyref`) is its own release line. Its versions start
+at 1.0.0, its app reads this repo's `latest.json`, and it trusts only this
+fork's signing key, so it never installs an original `noelcserepy/snappyref`
+release and the original never installs one of these. The Semantic Search model
+still downloads from the original's `semantic-search` release, through
+[the descriptor](../assets/semantic-search-descriptor.env), which carries its
+own hash check.
+
 ## Release Model
 
 - Each app release here carries the per-platform app zips and the signed

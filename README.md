@@ -3,6 +3,11 @@
 A local reference-board app for macOS and Windows. Drop images on a canvas,
 arrange them, and find them again across every board with on-device search.
 
+This is a fork of [noelcserepy/snappyref](https://github.com/noelcserepy/snappyref)
+with its own version line, starting at 1.0.0, and its own update channel. It
+updates only from this repo's releases, signed with this fork's key, and never
+from the original's.
+
 ![A SnappyRef board of public-domain reference images](assets/readme/board.png)
 
 ## What it does
@@ -29,7 +34,7 @@ arrange them, and find them again across every board with on-device search.
 
 ## Download
 
-Releases are at <https://github.com/noelcserepy/snappyref/releases>.
+Releases are at <https://github.com/daotheone/snappyref/releases>.
 Each release has `snappyref-mac-<version>.zip` and
 `snappyref-windows-<version>.zip`. Unzip, keep the `SnappyRef` folder
 together, and run the app from inside it. The Library is stored beside the app
@@ -146,7 +151,7 @@ rules.
 
 ## Issues
 
-Found a bug or want a feature? [Open an issue](https://github.com/noelcserepy/snappyref/issues).
+Found a bug or want a feature? [Open an issue](https://github.com/daotheone/snappyref/issues).
 I don't accept pull requests.
 
 ## License

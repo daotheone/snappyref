@@ -366,6 +366,7 @@ fn library_written_by_v0_2_0_opens_with_boards_content_and_session() {
                 outer_y: Some(60.0),
                 inner_width: Some(1280.0),
                 inner_height: Some(800.0),
+                maximized: false,
             },
             settings: WorkspaceSettings {
                 placement_gap: 36.0,

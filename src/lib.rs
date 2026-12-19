@@ -86,6 +86,9 @@ pub fn run() -> eframe::Result<()> {
         if let (Some(x), Some(y)) = (window.outer_x, window.outer_y) {
             viewport = viewport.with_position([x, y]);
         }
+        if window.maximized {
+            viewport = viewport.with_maximized(true);
+        }
     }
     if startup.always_on_top() {
         viewport = viewport.with_window_level(eframe::egui::viewport::WindowLevel::AlwaysOnTop);

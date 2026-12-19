@@ -1041,6 +1041,15 @@ impl SnappyRefApp {
             return;
         }
         let viewport = ctx.input(|input| input.viewport().clone());
+        if viewport.minimized == Some(true) || viewport.fullscreen == Some(true) {
+            return;
+        }
+        // A maximized window's rect is the screen's, not a size the user
+        // chose: keep the restored rect and remember the maximize instead.
+        self.window_state.maximized = viewport.maximized == Some(true);
+        if self.window_state.maximized {
+            return;
+        }
         let Some(inner_rect) = viewport.inner_rect else {
             return;
         };

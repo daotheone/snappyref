@@ -160,3 +160,59 @@ fn real_startup_and_exit_keep_pending_content_session_and_history() {
         egui::pos2(210.0, 120.0)
     );
 }
+
+/// One frame on a window whose content area sits at `inner` on the desktop.
+fn window_frame(app: &mut SnappyRefApp, inner: egui::Rect, maximized: bool) {
+    let mut input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, inner.size())),
+        ..Default::default()
+    };
+    let viewport = input.viewports.entry(egui::ViewportId::ROOT).or_default();
+    viewport.inner_rect = Some(inner);
+    viewport.outer_rect = Some(inner.expand2(egui::vec2(8.0, 0.0)));
+    viewport.maximized = Some(maximized);
+    crate::ui::test_frame::run_ui(&egui::Context::default(), input, |ui| {
+        app.update_window_state(ui.ctx());
+    });
+}
+
+#[test]
+fn maximizing_saves_the_maximize_and_keeps_the_restored_window() {
+    let root = TempRoot::new("snappyref-window-maximized");
+    let library = Library::initialize(root.to_path_buf()).unwrap();
+    let mut app = test_app(Some(library.clone()));
+    app.persist_window_state = true;
+
+    let restored = egui::Rect::from_min_size(egui::pos2(200.0, 150.0), egui::vec2(1200.0, 800.0));
+    window_frame(&mut app, restored, false);
+    // Snapped to the top of a 1920x1080 screen.
+    let maximized = egui::Rect::from_min_size(egui::pos2(0.0, 23.0), egui::vec2(1920.0, 1057.0));
+    window_frame(&mut app, maximized, true);
+    app.save_user_session();
+    app.flush_persistence();
+
+    assert_eq!(
+        library.load_user_session().unwrap().window,
+        crate::data::WindowState {
+            outer_x: Some(192.0),
+            outer_y: Some(150.0),
+            inner_width: Some(1200.0),
+            inner_height: Some(800.0),
+            maximized: true,
+        }
+    );
+
+    // Restoring the window saves its own rect and clears the maximize.
+    let moved = restored.translate(egui::vec2(100.0, 0.0));
+    window_frame(&mut app, moved, false);
+    assert_eq!(
+        app.window_state,
+        crate::data::WindowState {
+            outer_x: Some(292.0),
+            outer_y: Some(150.0),
+            inner_width: Some(1200.0),
+            inner_height: Some(800.0),
+            maximized: false,
+        }
+    );
+}

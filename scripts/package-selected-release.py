@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Package selected existing app builds. Never creates or publishes a release."""
 import argparse
+import os
 import plistlib
 import struct
 import zipfile
@@ -52,7 +53,7 @@ def main():
             archive = f'snappyref-{platform}-app.zip'
             descriptor = f'snappyref-{platform}-semantic-search-descriptor.env'
             if not args.handoff_dir:
-                subprocess.run(['gh', 'release', 'download', tag, '--repo', 'noelcserepy/snappyref', '--pattern', archive, '--pattern', descriptor,
+                subprocess.run(['gh', 'release', 'download', tag, '--repo', os.environ.get('GITHUB_REPOSITORY', 'daotheone/snappyref'), '--pattern', archive, '--pattern', descriptor,
                                 '--dir', str(handoff), '--clobber'], cwd=ROOT, check=True)
             if not (handoff / archive).is_file():
                 raise ValueError(f'missing app archive: {archive}')
